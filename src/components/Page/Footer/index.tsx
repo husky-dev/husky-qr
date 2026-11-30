@@ -3,25 +3,31 @@ import { mc, StyleProps } from '@/styles';
 import { TestIdProps } from '@/utils';
 import React, { FC } from 'react';
 
-type Props = StyleProps & TestIdProps;
+interface Props extends StyleProps, TestIdProps {}
 
 export const PageFooter: FC<Props> = ({ testId, className, style }) => {
   const year = new Date().getFullYear();
   return (
-    <footer data-testid={testId} className={mc('space-y-0.5', 'text-center text-xs', className)} style={style}>
-      <div>
-        <span>{`© ${year} `}</span>
-        <a className="link" href="https://qr.husky-dev.me">
+    <footer
+      data-testid={testId}
+      className={mc('flex flex-wrap justify-center gap-x-2 gap-y-1', 'text-center text-xs text-muted', className)}
+      style={style}
+    >
+      <span>
+        {`© ${year} `}
+        <a className="text-soft-ink transition-colors hover:text-ink" href="https://qr.husky-dev.me">
           {'QR Toolkit'}
         </a>
-      </div>
-      <div>
-        <span>{'Розроблено by '}</span>
-        <a className="link" href="https://husky-dev.me" target="__blank">
+      </span>
+      <span aria-hidden>{'·'}</span>
+      <span>
+        {'by '}
+        <a className="text-soft-ink transition-colors hover:text-ink" href="https://husky-dev.me" target="_blank" rel="noreferrer">
           {'Husky Dev'}
         </a>
-      </div>
-      <div>{`v${config.version}`}</div>
+      </span>
+      <span aria-hidden>{'·'}</span>
+      <span className="font-mono">{`v${config.version}`}</span>
     </footer>
   );
 };

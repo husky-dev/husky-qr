@@ -1,3 +1,80 @@
 @import "tailwindcss";
-@plugin "@tailwindcss/typography";
-@plugin "daisyui";
+@plugin "daisyui" {
+  themes: false;
+}
+
+/* Palette after husky-quizes web: a dark slate desk, raised panels, iOS blue as the accent. */
+@plugin "daisyui/theme" {
+  name: "husky";
+  default: true;
+  prefersdark: true;
+  color-scheme: dark;
+  --color-base-100: #161b1d;
+  --color-base-200: #222a2e;
+  --color-base-300: #1c2326;
+  --color-base-content: #eef1ec;
+  --color-primary: #0a84ff;
+  --color-primary-content: #ffffff;
+  --color-secondary: #4da6ff;
+  --color-secondary-content: #0f1315;
+  --color-accent: #0a84ff;
+  --color-accent-content: #ffffff;
+  --color-neutral: #0f1315;
+  --color-neutral-content: #c3cbcd;
+  --color-info: #4da6ff;
+  --color-info-content: #0f1315;
+  --color-success: #30d158;
+  --color-success-content: #0f1315;
+  --color-warning: #ffd60a;
+  --color-warning-content: #0f1315;
+  --color-error: #ff453a;
+  --color-error-content: #ffffff;
+  --radius-selector: 999px;
+  --radius-field: 999px;
+  --radius-box: 14px;
+  --size-selector: 0.25rem;
+  --size-field: 0.25rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --color-desk: #161b1d;
+  --color-panel: #222a2e;
+  --color-panel-2: #1c2326;
+  --color-well: #0f1315;
+  --color-line: #3a464b;
+  --color-line-2: #56646a;
+  --color-ink: #eef1ec;
+  --color-soft-ink: #c3cbcd;
+  --color-muted: #a4afb3;
+  --color-accent-text: #4da6ff;
+  --radius-card: 14px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background: var(--color-desk);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent-text) 35%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent-text);
+    outline-offset: 3px;
+  }
+}

@@ -8,6 +8,13 @@ type Props = StyleProps;
 
 type Tab = 'create' | 'read';
 
+const Tabs: { id: Tab; label: string }[] = [
+  { id: 'create', label: 'Create' },
+  { id: 'read', label: 'Read' },
+];
+
+const QrTilePadding = 24;
+
 const downloadStringAsFile = (data: string, filename: string) => {
   const a = document.createElement('a');
   a.download = filename;
@@ -26,16 +33,11 @@ export const MainPage: FC<Props> = ({ className }) => {
     const el = cardBodyRef.current;
     if (!el) return;
     const observer = new ResizeObserver(([entry]) => {
-      setQrSize(Math.floor(entry.contentRect.width));
+      setQrSize(Math.floor(entry.contentRect.width) - QrTilePadding);
     });
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-
-  const handleTabClick = (tb: Tab) => (e: MouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault();
-    setActiveTab(tb);
-  };
 
   const handleSaveClick = (e: MouseEvent) => {
     e.preventDefault();
@@ -54,60 +56,82 @@ export const MainPage: FC<Props> = ({ className }) => {
     if (text) setValue(text);
   };
 
+  const renderTextarea = (rows: number, readOnly: boolean) => (
+    <textarea
+      placeholder={readOnly ? 'Scanned text appears here' : 'Your text or link'}
+      className={mc(
+        'w-full resize-none rounded-xl px-3.5 py-3',
+        'text-sm leading-relaxed',
+        'bg-well border border-line text-ink placeholder:text-muted',
+        'transition-colors outline-none focus:border-accent-text',
+      )}
+      rows={rows}
+      readOnly={readOnly}
+      value={value}
+      onChange={readOnly ? undefined : e => setValue(e.currentTarget.value)}
+    />
+  );
+
   const renderCreate = () => {
     const curVal = value.trim() || 'https://qr.husky-dev.me/';
     return (
       <div className="flex flex-col gap-4">
-        <textarea
-          placeholder="Your text"
-          className="textarea textarea-primary w-full resize-none"
-          rows={4}
-          value={value}
-          onChange={e => setValue(e.currentTarget.value)}
-        />
-        <div className="flex justify-center">
-          <QRCodeCanvas ref={canvasRef} value={curVal} size={qrSize} level="M" marginSize={1} />
+        {renderTextarea(4, false)}
+        <div className="flex justify-center rounded-xl bg-white p-3">
+          <QRCodeCanvas ref={canvasRef} value={curVal} size={Math.max(qrSize, 100)} level="M" marginSize={0} />
         </div>
-        <a className="btn btn-primary w-full" role="button" onClick={handleSaveClick}>
-          {'Save'}
-        </a>
+        <button className="btn btn-primary w-full" onClick={handleSaveClick}>
+          {'Save PNG'}
+        </button>
       </div>
     );
   };
 
   const renderRead = () => (
     <div className="flex flex-col gap-4">
-      <QrReader constraints={{ facingMode: 'environment' }} onResult={handleRead} />
-      <textarea className="textarea textarea-primary w-full resize-none" rows={3} readOnly value={value} />
-      <a className={mc('btn w-full', value ? 'btn-primary' : 'btn-disabled')} role="button" onClick={handleCopyClick}>
+      <div className="overflow-hidden rounded-xl border border-line bg-well">
+        <QrReader constraints={{ facingMode: 'environment' }} onResult={handleRead} />
+      </div>
+      {renderTextarea(3, true)}
+      <button className="btn btn-primary w-full" disabled={!value} onClick={handleCopyClick}>
         {'Copy'}
-      </a>
+      </button>
     </div>
   );
 
   return (
-    <div className={mc('min-h-screen flex flex-col', className)}>
-      <div className="flex-1 flex flex-col items-center px-4 py-10 gap-6">
-        <div className="card bg-base-200 w-full max-w-sm shadow-lg">
-          <div ref={cardBodyRef} className="card-body p-5 gap-5">
-            <div role="tablist" className="tabs tabs-border">
-              <a
-                role="tab"
-                className={mc('tab flex-1', activeTab === 'create' && 'tab-active')}
-                onClick={handleTabClick('create')}
-              >
-                {'Create'}
-              </a>
-              <a role="tab" className={mc('tab flex-1', activeTab === 'read' && 'tab-active')} onClick={handleTabClick('read')}>
-                {'Read'}
-              </a>
+    <div className={mc('min-h-dvh flex flex-col', className)}>
+      <main className="flex flex-1 flex-col items-center justify-center gap-5 px-4 py-10">
+        <p className={mc('font-mono text-xs uppercase tracking-[0.14em] text-muted')}>
+          <span className="text-accent-text">{'QR'}</span>
+          {' / Toolkit'}
+        </p>
+        <div className="w-full max-w-sm rounded-[14px] border border-line bg-panel">
+          <div ref={cardBodyRef} className="flex flex-col gap-5 p-5">
+            <div role="tablist" className="flex gap-1 rounded-full border border-line bg-well p-1">
+              {Tabs.map(tab => (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  className={mc(
+                    'flex-1 rounded-full py-1.5',
+                    'text-sm font-semibold',
+                    'transition-colors',
+                    activeTab === tab.id ? 'bg-accent text-white' : 'text-muted hover:text-ink',
+                  )}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
             {activeTab === 'create' && renderCreate()}
             {activeTab === 'read' && renderRead()}
           </div>
         </div>
-      </div>
-      <PageFooter className="py-6" />
+      </main>
+      <PageFooter className="px-4 py-6" />
     </div>
   );
 };
