@@ -14,6 +14,8 @@ const Tabs: { id: Tab; label: string }[] = [
 ];
 
 const QrTilePadding = 24;
+const LogoSrc = '/logo.png';
+const LogoSizeRatio = 0.3;
 
 const downloadStringAsFile = (data: string, filename: string) => {
   const a = document.createElement('a');
@@ -28,6 +30,7 @@ export const MainPage: FC<Props> = ({ className }) => {
   const [activeTab, setActiveTab] = useState<Tab>('create');
   const [value, setValue] = useState<string>('');
   const [qrSize, setQrSize] = useState(200);
+  const [withLogo, setWithLogo] = useState(false);
 
   useEffect(() => {
     const el = cardBodyRef.current;
@@ -74,11 +77,31 @@ export const MainPage: FC<Props> = ({ className }) => {
 
   const renderCreate = () => {
     const curVal = value.trim() || 'https://qr.husky-dev.me/';
+    const size = Math.max(qrSize, 100);
+    const logoSize = Math.round(size * LogoSizeRatio);
     return (
       <div className="flex flex-col gap-4">
         {renderTextarea(4, false)}
+        <label className={mc('flex cursor-pointer items-center justify-between', 'text-sm text-ink')}>
+          {'Logo'}
+          <input
+            type="checkbox"
+            className="toggle toggle-primary toggle-sm"
+            checked={withLogo}
+            onChange={e => setWithLogo(e.currentTarget.checked)}
+          />
+        </label>
         <div className="flex justify-center rounded-xl bg-white p-3">
-          <QRCodeCanvas ref={canvasRef} value={curVal} size={Math.max(qrSize, 100)} level="M" marginSize={0} />
+          <QRCodeCanvas
+            ref={canvasRef}
+            value={curVal}
+            size={size}
+            level={withLogo ? 'H' : 'M'}
+            marginSize={0}
+            imageSettings={
+              withLogo ? { src: LogoSrc, width: logoSize, height: logoSize, excavate: true } : undefined
+            }
+          />
         </div>
         <button className="btn btn-primary w-full" onClick={handleSaveClick}>
           {'Save PNG'}
