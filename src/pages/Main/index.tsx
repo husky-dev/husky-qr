@@ -16,6 +16,42 @@ const Tabs: { id: Tab; label: string }[] = [
 const QrTilePadding = 24;
 const LogoSrc = '/logo.png';
 const LogoSizeRatio = 0.3;
+const LabelFontSize = 18;
+const LabelMinFontSize = 8;
+const LabelGap = 8;
+const LabelLineHeight = 1.4;
+const LabelFont = (px: number) => `700 ${px}px system-ui, -apple-system, sans-serif`;
+
+const composeQrWithLabel = (qrCanvas: HTMLCanvasElement, label: string, scale: number): string => {
+  const width = qrCanvas.width;
+  const measureCtx = document.createElement('canvas').getContext('2d');
+  if (!measureCtx) return qrCanvas.toDataURL('image/png');
+
+  let fontSize = LabelFontSize * scale;
+  measureCtx.font = LabelFont(fontSize);
+  while (measureCtx.measureText(label).width > width && fontSize > LabelMinFontSize * scale) {
+    fontSize -= 0.5 * scale;
+    measureCtx.font = LabelFont(fontSize);
+  }
+
+  const gap = LabelGap * scale;
+  const lineHeight = fontSize * LabelLineHeight;
+  const out = document.createElement('canvas');
+  out.width = width;
+  out.height = qrCanvas.height + gap + lineHeight;
+  const ctx = out.getContext('2d');
+  if (!ctx) return qrCanvas.toDataURL('image/png');
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(qrCanvas, 0, 0);
+  ctx.fillStyle = '#000000';
+  ctx.font = LabelFont(fontSize);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, width / 2, qrCanvas.height + gap + lineHeight / 2, width);
+  return out.toDataURL('image/png');
+};
 
 const downloadStringAsFile = (data: string, filename: string) => {
   const a = document.createElement('a');
@@ -31,6 +67,12 @@ export const MainPage: FC<Props> = ({ className }) => {
   const [value, setValue] = useState<string>('');
   const [qrSize, setQrSize] = useState(200);
   const [withLogo, setWithLogo] = useState(false);
+  const [withLabel, setWithLabel] = useState(false);
+  const [label, setLabel] = useState('');
+  const [showAdditional, setShowAdditional] = useState(false);
+
+  const activeLabel = withLabel ? label.trim() : '';
+  const qrDisplaySize = Math.max(qrSize, 100);
 
   useEffect(() => {
     const el = cardBodyRef.current;
@@ -44,8 +86,12 @@ export const MainPage: FC<Props> = ({ className }) => {
 
   const handleSaveClick = (e: MouseEvent) => {
     e.preventDefault();
-    if (!canvasRef.current) return;
-    downloadStringAsFile(canvasRef.current.toDataURL('image/png'), 'qr.png');
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const data = activeLabel
+      ? composeQrWithLabel(canvas, activeLabel, canvas.width / qrDisplaySize)
+      : canvas.toDataURL('image/png');
+    downloadStringAsFile(data, 'qr.png');
   };
 
   const handleCopyClick = (e: MouseEvent) => {
@@ -75,23 +121,26 @@ export const MainPage: FC<Props> = ({ className }) => {
     />
   );
 
+  const renderToggle = (text: string, checked: boolean, onChange: (checked: boolean) => void) => (
+    <label className={mc('flex cursor-pointer items-center justify-between', 'text-sm text-ink')}>
+      {text}
+      <input
+        type="checkbox"
+        className="toggle toggle-primary toggle-sm"
+        checked={checked}
+        onChange={e => onChange(e.currentTarget.checked)}
+      />
+    </label>
+  );
+
   const renderCreate = () => {
     const curVal = value.trim() || 'https://qr.husky-dev.me/';
-    const size = Math.max(qrSize, 100);
+    const size = qrDisplaySize;
     const logoSize = Math.round(size * LogoSizeRatio);
     return (
       <div className="flex flex-col gap-4">
         {renderTextarea(4, false)}
-        <label className={mc('flex cursor-pointer items-center justify-between', 'text-sm text-ink')}>
-          {'Logo'}
-          <input
-            type="checkbox"
-            className="toggle toggle-primary toggle-sm"
-            checked={withLogo}
-            onChange={e => setWithLogo(e.currentTarget.checked)}
-          />
-        </label>
-        <div className="flex justify-center rounded-xl bg-white p-3">
+        <div className="flex flex-col items-center gap-2 rounded-xl bg-white p-3">
           <QRCodeCanvas
             ref={canvasRef}
             value={curVal}
@@ -102,6 +151,60 @@ export const MainPage: FC<Props> = ({ className }) => {
               withLogo ? { src: LogoSrc, width: logoSize, height: logoSize, excavate: true } : undefined
             }
           />
+          {!!activeLabel && (
+            <p
+              className={mc('text-center', 'text-lg font-bold break-words', 'text-black')}
+              style={{ maxWidth: size }}
+            >
+              {activeLabel}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-col gap-3">
+          <button
+            type="button"
+            aria-expanded={showAdditional}
+            className={mc(
+              'flex items-center gap-1.5 self-start',
+              'text-sm font-semibold',
+              'text-muted transition-colors hover:text-ink',
+            )}
+            onClick={() => setShowAdditional(v => !v)}
+          >
+            <span
+              aria-hidden
+              className={mc(
+                'inline-block w-4 text-center',
+                'text-base leading-none',
+                'transition-transform',
+                showAdditional && 'rotate-45',
+              )}
+            >
+              {'+'}
+            </span>
+            {'Additional'}
+          </button>
+          {showAdditional && (
+            <div className="flex flex-col gap-3">
+              {renderToggle('Logo', withLogo, setWithLogo)}
+              {renderToggle('Label', withLabel, setWithLabel)}
+              {withLabel && (
+                <input
+                  type="text"
+                  placeholder="Label text"
+                  maxLength={64}
+                  className={mc(
+                    'w-full rounded-xl px-3.5 py-2.5',
+                    'text-sm',
+                    'bg-well border border-line text-ink placeholder:text-muted',
+                    'transition-colors outline-none focus:border-accent-text',
+                  )}
+                  value={label}
+                  onChange={e => setLabel(e.currentTarget.value)}
+                />
+              )}
+            </div>
+          )}
         </div>
         <button className="btn btn-primary w-full" onClick={handleSaveClick}>
           {'Save PNG'}
