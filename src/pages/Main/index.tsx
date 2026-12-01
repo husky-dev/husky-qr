@@ -1,77 +1,34 @@
 import { PageFooter } from '@/components/Page';
+import { QrPreview } from '@/components/QrPreview';
 import { mc, StyleProps } from '@/styles';
-import React, { FC, useRef, useState, MouseEvent, useEffect } from 'react';
-import { QRCodeCanvas } from 'qrcode.react';
+import { buildWifiQrValue, WifiEncryption, WifiEncryptionOptions } from '@/utils';
+import React, { FC, useState, MouseEvent, useEffect, useRef } from 'react';
 import { OnResultFunction, QrReader } from 'react-qr-reader';
 
 type Props = StyleProps;
 
-type Tab = 'create' | 'read';
+type Tab = 'text' | 'wifi' | 'read';
 
 const Tabs: { id: Tab; label: string }[] = [
-  { id: 'create', label: 'Create' },
+  { id: 'text', label: 'Text' },
+  { id: 'wifi', label: 'WiFi' },
   { id: 'read', label: 'Read' },
 ];
 
 const QrTilePadding = 24;
-const LogoSrc = '/logo.png';
-const LogoSizeRatio = 0.3;
-const LabelFontSize = 18;
-const LabelMinFontSize = 8;
-const LabelGap = 8;
-const LabelLineHeight = 1.4;
-const LabelFont = (px: number) => `700 ${px}px system-ui, -apple-system, sans-serif`;
-
-const composeQrWithLabel = (qrCanvas: HTMLCanvasElement, label: string, scale: number): string => {
-  const width = qrCanvas.width;
-  const measureCtx = document.createElement('canvas').getContext('2d');
-  if (!measureCtx) return qrCanvas.toDataURL('image/png');
-
-  let fontSize = LabelFontSize * scale;
-  measureCtx.font = LabelFont(fontSize);
-  while (measureCtx.measureText(label).width > width && fontSize > LabelMinFontSize * scale) {
-    fontSize -= 0.5 * scale;
-    measureCtx.font = LabelFont(fontSize);
-  }
-
-  const gap = LabelGap * scale;
-  const lineHeight = fontSize * LabelLineHeight;
-  const out = document.createElement('canvas');
-  out.width = width;
-  out.height = qrCanvas.height + gap + lineHeight;
-  const ctx = out.getContext('2d');
-  if (!ctx) return qrCanvas.toDataURL('image/png');
-
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, out.width, out.height);
-  ctx.drawImage(qrCanvas, 0, 0);
-  ctx.fillStyle = '#000000';
-  ctx.font = LabelFont(fontSize);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(label, width / 2, qrCanvas.height + gap + lineHeight / 2, width);
-  return out.toDataURL('image/png');
-};
-
-const downloadStringAsFile = (data: string, filename: string) => {
-  const a = document.createElement('a');
-  a.download = filename;
-  a.href = data;
-  a.click();
-};
+const TextFallback = 'https://qr.husky-dev.me/';
 
 export const MainPage: FC<Props> = ({ className }) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
   const cardBodyRef = useRef<HTMLDivElement>(null);
-  const [activeTab, setActiveTab] = useState<Tab>('create');
+  const [activeTab, setActiveTab] = useState<Tab>('text');
   const [value, setValue] = useState<string>('');
   const [qrSize, setQrSize] = useState(200);
-  const [withLogo, setWithLogo] = useState(false);
-  const [withLabel, setWithLabel] = useState(false);
-  const [label, setLabel] = useState('');
-  const [showAdditional, setShowAdditional] = useState(false);
+  const [ssid, setSsid] = useState('');
+  const [encryption, setEncryption] = useState<WifiEncryption>('WPA');
+  const [wifiPassword, setWifiPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [hidden, setHidden] = useState(false);
 
-  const activeLabel = withLabel ? label.trim() : '';
   const qrDisplaySize = Math.max(qrSize, 100);
 
   useEffect(() => {
@@ -83,16 +40,6 @@ export const MainPage: FC<Props> = ({ className }) => {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-
-  const handleSaveClick = (e: MouseEvent) => {
-    e.preventDefault();
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const data = activeLabel
-      ? composeQrWithLabel(canvas, activeLabel, canvas.width / qrDisplaySize)
-      : canvas.toDataURL('image/png');
-    downloadStringAsFile(data, 'qr.png');
-  };
 
   const handleCopyClick = (e: MouseEvent) => {
     e.preventDefault();
@@ -121,94 +68,92 @@ export const MainPage: FC<Props> = ({ className }) => {
     />
   );
 
-  const renderToggle = (text: string, checked: boolean, onChange: (checked: boolean) => void) => (
-    <label className={mc('flex cursor-pointer items-center justify-between', 'text-sm text-ink')}>
-      {text}
-      <input
-        type="checkbox"
-        className="toggle toggle-primary toggle-sm"
-        checked={checked}
-        onChange={e => onChange(e.currentTarget.checked)}
-      />
-    </label>
+  const renderText = () => (
+    <div className="flex flex-col gap-4">
+      {renderTextarea(4, false)}
+      <QrPreview value={value.trim() || TextFallback} size={qrDisplaySize} />
+    </div>
   );
 
-  const renderCreate = () => {
-    const curVal = value.trim() || 'https://qr.husky-dev.me/';
-    const size = qrDisplaySize;
-    const logoSize = Math.round(size * LogoSizeRatio);
+  const renderWifi = () => {
+    const wifiValue = buildWifiQrValue({ ssid, encryption, password: wifiPassword, hidden });
     return (
       <div className="flex flex-col gap-4">
-        {renderTextarea(4, false)}
-        <div className="flex flex-col items-center gap-2 rounded-xl bg-white p-3">
-          <QRCodeCanvas
-            ref={canvasRef}
-            value={curVal}
-            size={size}
-            level={withLogo ? 'H' : 'M'}
-            marginSize={0}
-            imageSettings={
-              withLogo ? { src: LogoSrc, width: logoSize, height: logoSize, excavate: true } : undefined
-            }
-          />
-          {!!activeLabel && (
-            <p
-              className={mc('text-center', 'text-lg font-bold break-words', 'text-black')}
-              style={{ maxWidth: size }}
-            >
-              {activeLabel}
-            </p>
-          )}
-        </div>
         <div className="flex flex-col gap-3">
-          <button
-            type="button"
-            aria-expanded={showAdditional}
+          <input
+            type="text"
+            placeholder="SSID (network name)"
+            autoComplete="off"
             className={mc(
-              'flex items-center gap-1.5 self-start',
-              'text-sm font-semibold',
-              'text-muted transition-colors hover:text-ink',
+              'w-full rounded-xl px-3.5 py-2.5',
+              'text-sm',
+              'bg-well border border-line text-ink placeholder:text-muted',
+              'transition-colors outline-none focus:border-accent-text',
             )}
-            onClick={() => setShowAdditional(v => !v)}
-          >
-            <span
-              aria-hidden
-              className={mc(
-                'inline-block w-4 text-center',
-                'text-base leading-none',
-                'transition-transform',
-                showAdditional && 'rotate-45',
-              )}
-            >
-              {'+'}
-            </span>
-            {'Additional'}
-          </button>
-          {showAdditional && (
-            <div className="flex flex-col gap-3">
-              {renderToggle('Logo', withLogo, setWithLogo)}
-              {renderToggle('Label', withLabel, setWithLabel)}
-              {withLabel && (
-                <input
-                  type="text"
-                  placeholder="Label text"
-                  maxLength={64}
+            value={ssid}
+            onChange={e => setSsid(e.currentTarget.value)}
+          />
+          <div className="flex flex-col gap-1.5">
+            <span className={mc('text-xs font-semibold', 'text-muted')}>{'Encryption'}</span>
+            <div role="radiogroup" className="flex gap-1 rounded-full border border-line bg-well p-1">
+              {WifiEncryptionOptions.map(opt => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={encryption === opt.id}
                   className={mc(
-                    'w-full rounded-xl px-3.5 py-2.5',
-                    'text-sm',
-                    'bg-well border border-line text-ink placeholder:text-muted',
-                    'transition-colors outline-none focus:border-accent-text',
+                    'flex-1 rounded-full py-1',
+                    'text-xs font-semibold',
+                    'transition-colors',
+                    encryption === opt.id ? 'bg-accent text-white' : 'text-muted hover:text-ink',
                   )}
-                  value={label}
-                  onChange={e => setLabel(e.currentTarget.value)}
-                />
-              )}
+                  onClick={() => setEncryption(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {encryption !== 'nopass' && (
+            <div className="relative">
+              <input
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Password"
+                autoComplete="off"
+                className={mc(
+                  'w-full rounded-xl py-2.5 pr-16 pl-3.5',
+                  'text-sm',
+                  'bg-well border border-line text-ink placeholder:text-muted',
+                  'transition-colors outline-none focus:border-accent-text',
+                )}
+                value={wifiPassword}
+                onChange={e => setWifiPassword(e.currentTarget.value)}
+              />
+              <button
+                type="button"
+                className={mc(
+                  'absolute top-1/2 right-3 -translate-y-1/2',
+                  'text-xs font-semibold',
+                  'text-muted transition-colors hover:text-ink',
+                )}
+                onClick={() => setShowPassword(v => !v)}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
             </div>
           )}
+          <label className={mc('flex cursor-pointer items-center gap-2', 'text-sm text-ink')}>
+            <input
+              type="checkbox"
+              className="checkbox checkbox-primary checkbox-sm"
+              checked={hidden}
+              onChange={e => setHidden(e.currentTarget.checked)}
+            />
+            {'Hidden'}
+          </label>
         </div>
-        <button className="btn btn-primary w-full" onClick={handleSaveClick}>
-          {'Save PNG'}
-        </button>
+        <QrPreview value={wifiValue} size={qrDisplaySize} disabled={!ssid.trim()} />
       </div>
     );
   };
@@ -252,7 +197,8 @@ export const MainPage: FC<Props> = ({ className }) => {
                 </button>
               ))}
             </div>
-            {activeTab === 'create' && renderCreate()}
+            {activeTab === 'text' && renderText()}
+            {activeTab === 'wifi' && renderWifi()}
             {activeTab === 'read' && renderRead()}
           </div>
         </div>
