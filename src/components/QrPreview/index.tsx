@@ -1,3 +1,5 @@
+import { LogoPicker } from '@/components/LogoPicker';
+import { useLogos } from '@/components/LogoPicker/useLogos';
 import { mc, StyleProps } from '@/styles';
 import React, { FC, MouseEvent, useRef, useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
@@ -8,7 +10,6 @@ interface Props extends StyleProps {
   disabled?: boolean;
 }
 
-const LogoSrc = '/logo.png';
 const LogoSizeRatio = 0.3;
 const LabelFontSize = 18;
 const LabelMinFontSize = 8;
@@ -70,8 +71,10 @@ export const QrPreview: FC<Props> = ({ className, value, size, disabled }) => {
   const [withLabel, setWithLabel] = useState(false);
   const [label, setLabel] = useState('');
   const [showAdditional, setShowAdditional] = useState(false);
+  const logos = useLogos();
 
   const activeLabel = withLabel ? label.trim() : '';
+  const logoSrc = withLogo ? logos.selectedSrc : undefined;
   const logoSize = Math.round(size * LogoSizeRatio);
 
   const handleSaveClick = (e: MouseEvent) => {
@@ -122,6 +125,7 @@ export const QrPreview: FC<Props> = ({ className, value, size, disabled }) => {
         {showAdditional && (
           <div className="flex flex-col gap-3">
             {renderToggle('Logo', withLogo, setWithLogo)}
+            {withLogo && <LogoPicker logos={logos} />}
             {renderToggle('Label', withLabel, setWithLabel)}
             {withLabel && (
               <input
@@ -146,9 +150,9 @@ export const QrPreview: FC<Props> = ({ className, value, size, disabled }) => {
           ref={canvasRef}
           value={value}
           size={size}
-          level={withLogo ? 'H' : 'M'}
+          level={logoSrc ? 'H' : 'M'}
           marginSize={0}
-          imageSettings={withLogo ? { src: LogoSrc, width: logoSize, height: logoSize, excavate: true } : undefined}
+          imageSettings={logoSrc ? { src: logoSrc, width: logoSize, height: logoSize, excavate: true } : undefined}
         />
         {!!activeLabel && (
           <p className={mc('text-center', 'text-lg font-bold break-words', 'text-black')} style={{ maxWidth: size }}>
